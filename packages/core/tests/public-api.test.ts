@@ -45,6 +45,9 @@ const EXPECTED_EXPORTS = {
   // Besin veritabanı
   selectRelevantFoods: 'function',
   allFoods: 'function',
+  searchCatalogFoods: 'function',
+  catalogFoodItem: 'function',
+  sumFoodNutrition: 'function',
   // AI
   buildMealAnalysisPrompt: 'function',
   buildSampleMealPlanPrompt: 'function',

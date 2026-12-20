@@ -56,3 +56,13 @@ if (typeof window.localStorage?.setItem !== 'function') {
     writable: true,
   })
 }
+
+// jsdom henüz yerel dialog açma ve kapatma yöntemlerini sağlamıyor.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+}

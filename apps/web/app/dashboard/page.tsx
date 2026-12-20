@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { format } from 'date-fns'
+import { format, parseISO, subDays } from 'date-fns'
 import { Droplets, Leaf, LogOut } from 'lucide-react'
 import {
   mealLogToEntry,
@@ -13,10 +13,13 @@ import {
 import { useNutritionStore } from '@/lib/store'
 import { authService, databaseService } from '@/lib/services'
 import { Logo } from '@/components/ui/Logo'
+import Energy from '@/components/Energy'
+import { tr } from 'date-fns/locale/tr'
 import DashboardHeader from '@/components/DashboardHeader'
 import NutritionOverview from '@/components/NutritionOverview'
 import MealLogger from '@/components/MealLogger'
 import MealHistory from '@/components/MealHistory'
+import WeekInsights, { type WeekDay } from '@/components/WeekInsights'
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -27,10 +30,23 @@ export default function DashboardPage() {
   const [streak, setStreak] = useState(0)
   const [extra, setExtra] = useState({ fiber: 25, water: 2.5 })
 
-  const today = new Date()
-  const todayStr = format(today, 'yyyy-MM-dd')
+  const [todayStr, setTodayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [week, setWeek] = useState<WeekDay[]>([])
+  const [weekError, setWeekError] = useState(false)
+  const today = parseISO(todayStr)
+
+  useEffect(() => {
+    const refreshDate = () => setTodayStr(format(new Date(), 'yyyy-MM-dd'))
+    const timer = window.setInterval(refreshDate, 30_000)
+    window.addEventListener('focus', refreshDate)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refreshDate)
+    }
+  }, [])
 
   const bootstrap = useCallback(async () => {
+    setLoading(true)
     try {
       const currentUser = await authService.getCurrentUser()
       if (!currentUser) {
@@ -46,12 +62,26 @@ export default function DashboardPage() {
       }
       setUser(profile)
 
-      // Plan, öğünler ve streak paralel yüklenir (seri await yerine)
-      const [plan, mealLogs, streakCount] = await Promise.all([
+      const dates = Array.from({ length: 7 }, (_, index) =>
+        format(subDays(parseISO(todayStr), 6 - index), 'yyyy-MM-dd')
+      )
+      // Tarih aralığı, kayıtların kaydedildiği yerel takvim tarihine göre sorgulanır.
+      const [plan, weekResult, streakCount] = await Promise.all([
         databaseService.getActiveNutritionPlan(currentUser.id),
-        databaseService.getMealLogs(currentUser.id, todayStr),
+        databaseService.getMealLogs(currentUser.id, dates[0], todayStr).catch(() => null),
         databaseService.getCurrentStreak(currentUser.id),
       ])
+      const mealLogs =
+        weekResult === null
+          ? await databaseService.getMealLogs(currentUser.id, todayStr)
+          : weekResult.filter((row) => row.date === todayStr)
+      setWeekError(weekResult === null)
+      setWeek(
+        dates.map((date) => ({
+          date,
+          meals: (weekResult ?? []).filter((row) => row.date === date).map(mealLogToEntry),
+        }))
+      )
 
       initializeDay(todayStr)
 
@@ -104,7 +134,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50">
+    <div className="min-h-screen bg-[#f6f7f2] text-[#17362b]">
       {/* Üst bar */}
       <header className="border-b border-neutral-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
@@ -122,15 +152,25 @@ export default function DashboardPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <DashboardHeader
-          date={today}
-          totalCalories={dailyProgress.consumed.calories}
-          targetCalories={dailyProgress.target.calories}
-          streak={streak}
-        />
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold tracking-tight text-[#17362b]">Beslenme günlüğü</h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {format(today, 'd MMMM yyyy, EEEE', { locale: tr })}
+            {streak > 0 && ' · ' + streak + ' günlük seri'}
+          </p>
+        </div>
+        <Energy total={dailyProgress.consumed} target={dailyProgress.target} />
+        <details className="mb-6">
+          <summary className="cursor-pointer py-4 text-sm font-bold">Hedef ayrıntıları</summary>
+          <DashboardHeader
+            date={today}
+            totalCalories={dailyProgress.consumed.calories}
+            targetCalories={dailyProgress.target.calories}
+            streak={streak}
+          />
 
-        <NutritionOverview consumed={dailyProgress.consumed} target={dailyProgress.target} />
-
+          <NutritionOverview consumed={dailyProgress.consumed} target={dailyProgress.target} />
+        </details>
         {/* Su & Lif */}
         <div className="mb-8 grid grid-cols-2 gap-4">
           <div className="card flex items-center gap-3 p-4">
@@ -153,7 +193,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        <div className="mb-8 grid grid-cols-1 gap-8 lg:grid-cols-3">
           <div className="lg:col-span-1">
             <MealLogger userMealCount={user?.meal_count || 3} />
           </div>
@@ -161,6 +201,21 @@ export default function DashboardPage() {
             <MealHistory />
           </div>
         </div>
+        {weekError ? (
+          <div className="card p-5">
+            <p className="text-sm text-neutral-600">Haftalık kayıtlar yüklenemedi.</p>
+            <button type="button" className="btn-secondary mt-3" onClick={bootstrap}>
+              Tekrar dene
+            </button>
+          </div>
+        ) : (
+          <WeekInsights
+            days={week.map((day) =>
+              day.date === todayStr ? { ...day, meals: dailyProgress.meals } : day
+            )}
+            target={dailyProgress.target}
+          />
+        )}
       </main>
     </div>
   )

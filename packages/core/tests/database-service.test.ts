@@ -152,6 +152,15 @@ describe('saveMealLog', () => {
 })
 
 describe('getMealLogs', () => {
+  it('aralık sorgusunda kullanıcıyı ve iki sınır gününü kapsar', async () => {
+    const { fake, service } = setup(() => ok([]))
+    await service.getMealLogs('user-1', '2026-12-29', '2027-01-04')
+    const query = fake.onlyQuery()
+    expect(query.filterValue('eq', 'user_id')).toBe('user-1')
+    expect(query.filterValue('gte', 'date')).toBe('2026-12-29')
+    expect(query.filterValue('lte', 'date')).toBe('2027-01-04')
+  })
+
   it('kullanıcı ve tarihe göre filtreler, yeniden eskiye sıralar', async () => {
     const rows = [makeMealLogRow()]
     const { fake, service } = setup(() => ok(rows))

@@ -53,13 +53,13 @@ export function createDatabaseService(supabase: TypedSupabaseClient) {
       return data
     },
 
-    async getMealLogs(userId: string, date: string): Promise<MealLog[]> {
-      const { data, error } = await supabase
+    async getMealLogs(userId: string, date: string, endDate?: string): Promise<MealLog[]> {
+      const query = supabase
         .from('meal_logs')
         .select('*')
         .eq('user_id', userId)
-        .eq('date', date)
-        .order('created_at', { ascending: false })
+      const range = endDate ? query.gte('date', date).lte('date', endDate) : query.eq('date', date)
+      const { data, error } = await range.order('created_at', { ascending: false })
       if (error) throw error
       return data ?? []
     },

@@ -23,11 +23,17 @@ export default function MealHistory() {
   }
 
   const handleDelete = async (id: string) => {
-    deleteMealEntry(id) // optimistik
+    const original = dailyProgress?.meals.find(meal => meal.id === id)
+    deleteMealEntry(id)
     try {
       await databaseService.deleteMealLog(id)
       toast('success', 'Öğün silindi')
     } catch {
+      const current = useNutritionStore.getState()
+      if (original && current.dailyProgress?.date === dailyProgress?.date &&
+          !current.dailyProgress?.meals.some(meal => meal.id === id)) {
+        current.addMealEntry(original)
+      }
       toast('error', 'Öğün silinirken bir sorun oluştu')
     }
   }

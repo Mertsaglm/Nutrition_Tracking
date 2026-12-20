@@ -47,6 +47,9 @@ jobs:
       - name: Tip kontrolü
         run: npm run typecheck
 
+      - name: Web lint
+        run: npm run lint --workspace @nutrition/web
+
       - name: Testler
         run: npm test
 

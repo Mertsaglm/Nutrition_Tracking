@@ -205,8 +205,9 @@ describe('MealHistory', () => {
       await user.click(screen.getByLabelText('Sil'))
 
       expect(await screen.findByText('Öğün silinirken bir sorun oluştu')).toBeInTheDocument()
-      // İYİMSER silme: hata olsa da satır arayüzden kalkmış olur.
-      expect(useNutritionStore.getState().dailyProgress?.meals).toEqual([])
+      // Başarısız silme, toplamları ve kaydı geri getirir.
+      expect(useNutritionStore.getState().dailyProgress?.meals[0].id).toBe('db-uuid-1')
+      expect(useNutritionStore.getState().dailyProgress?.consumed.calories).toBe(260)
     })
 
     it('DB hatası ham mesajı kullanıcıya göstermez', async () => {

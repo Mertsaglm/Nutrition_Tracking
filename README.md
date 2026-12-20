@@ -1,129 +1,61 @@
-# 🥗 Beslenme Takip — Monorepo
+# Beslenme Takip
+
+[**Canlı demoyu aç**](https://nutritiontracking-ochre.vercel.app/) · [Haftalık analiz](docs/screenshots/week.png) · [Mobil web görünümü](docs/screenshots/mobile-web.png) · [Test rehberi](TESTING.md)
 
 [![CI](https://github.com/Mertsaglm/Nutrition_Tracking/actions/workflows/ci.yml/badge.svg)](https://github.com/Mertsaglm/Nutrition_Tracking/actions/workflows/ci.yml)
 
-AI destekli kişiselleştirilmiş beslenme takip uygulaması. **Web (Next.js)** ve **mobil (Expo)** olmak üzere iki uygulama, ortak iş mantığını tek bir paylaşılan pakette toplayan bir monorepo.
+Türkçe bir beslenme günlüğü. Bir tabaktaki besinleri gramla seçebilir, günlük enerji ve makro toplamlarını inceleyebilir ve yedi günlük eğilimi görebilirsin. Next.js ve Expo uygulamaları aynı TypeScript hesaplama motorunu kullanıyor.
 
-- **Kişiselleştirilmiş plan** — Mifflin-St Jeor + TDEE ile bilimsel kalori/makro hedefleri
-- **AI besin analizi** — Google Gemini ile doğal dilde öğün analizi (370+ Türk yiyeceği veritabanı)
-- **Takip** — günlük kalori/makro ilerleme, kilo takibi, seri (streak)
-- **Güvenli** — Supabase Auth + Row Level Security; Gemini anahtarı yalnızca sunucuda
-- **Test edilmiş** — 1000+ test; iş mantığı, API, arayüz ve mimari sözleşmeleri (bkz. [TESTING.md](TESTING.md))
+[![Günlük enerji, makrolar ve üç örnek tabak](docs/screenshots/journal.png)](https://nutritiontracking-ochre.vercel.app/)
 
-## 📁 Yapı
+## Bir dakikada dene
 
-```
-.
-├── apps/
-│   ├── web/        # Next.js 14 (App Router) — AI route'larını da barındırır
-│   └── mobile/     # Expo + expo-router
-├── packages/
-│   ├── core/       # @nutrition/core — platformdan bağımsız iş mantığı (tek kaynak)
-│   └── tokens/     # @nutrition/tokens — tasarım sistemi (renk/tipografi/spacing)
-├── supabase/       # SQL şeması (schema.sql) — tek dosyada tablolar, RLS, trigger'lar
-├── tests/          # Paylaşılan test yardımcıları + mimari/güvenlik "guard" testleri
-└── docs/           # Proje notları
-```
+1. [Günlüğü aç](https://nutritiontracking-ochre.vercel.app/). Kahvaltıya dokunup porsiyonu %50'ye indir. Örnek kahvaltı 460 kcal'den 230 kcal'ye düşer. Günün yeni toplamını görüp değişikliği uygula.
+2. **Öğün ekle** ile katalogda `tavuk gogus` ara. 125,5 g yaz ve yanına başka bir besin ekle. Toplamlar yazarken değişir.
+3. **Haftalık analiz** ekranında proteini seç. Bir güne dokunarak öğünleri incele veya yedi günlük tabloyu CSV olarak indir.
 
-Her paket ve uygulamanın kendi testleri kendi klasöründedir
-(`packages/core/tests`, `apps/web/tests`, `apps/mobile/tests`); hepsi kökteki
-`vitest.config.ts` üzerinden tek komutla çalışır.
+Demo, örnek bir hafta ve sabit hedeflerle tarayıcı belleğinde çalışır. Üyelik gerektirmez. Yenileyince başlangıç verilerine döner. Ekrandaki değerler örnektir ve kişisel beslenme önerisi içermez.
 
-### Mimari ilkeler
-- **Tek kaynak:** tipler, hesaplama, DB/auth servisleri, AI prompt/parse ve besin veritabanı `@nutrition/core`'da. Web ve mobil bu paketi tüketir.
-- **Platform enjeksiyonu:** core `localStorage`/`AsyncStorage`/`process.env`'e doğrudan dokunmaz; storage/env fabrikalarla dışarıdan verilir (`createSupabaseClient`, `createNutritionStore`, `createDatabaseService`, `createAuthService`).
-- **AI sunucuda:** Gemini çağrıları web'in API route'larında çalışır (`GEMINI_API_KEY` server-only). Web ve mobil aynı route'ları ortak `createAINutritionClient` ile çağırır. Prompt'a tüm veritabanı değil, açıklamayla eşleşen besinler gömülür.
-- **Tasarım sistemi:** tek renk/tipografi kaynağı (`packages/tokens`); web Tailwind preset'i, mobil `THEME` nesnesi olarak tüketir — ortak marka, platforma özel düzen.
-- **Sözleşmeler test edilir:** "core platformdan bağımsızdır", "Gemini anahtarı yalnızca sunucuda okunur", "gün hesabı yereldir", "SQL şeması ile TS tipleri hizalıdır" gibi kurallar `tests/guards/` altında otomatik doğrulanır.
+## Uygulama nasıl çalışıyor?
 
-## 🚀 Kurulum
+| Özellik | Uygulama kararı |
+| --- | --- |
+| [Besin kataloğu](packages/core/src/nutrition/food-db.ts) | 379 kaydın 100 gramlık değerleri miktara göre ölçeklenir. Türkçe karakterlerle veya sadeleştirilmiş yazımla arama yapılabilir. Web'de çoklu seçim, mobilde 50–200 g arasında dört porsiyon seçeneği bulunur. |
+| [Öğün kaydı](apps/web/components/MealLogger.tsx) | Oturum açan kullanıcı katalogdan kayıt yapabilir veya serbest metinle Gemini'den tahmin isteyebilir. Katalog yolu AI çağrısı yapmaz. |
+| [Haftalık analiz](apps/web/components/WeekInsights.tsx) | Web'de yedi gün tek bir tarih aralığı sorgusuyla yüklenir. Kayıtsız günler ortalamaya dahil edilmez. CSV'de bu günlerin besin değerleri boş kalır. Karşılaştırma güncel hedefle yapılır. |
+| [Kişisel plan](packages/core/src/nutrition/calculator.ts) | Mifflin–St Jeor ve aktivite katsayısıyla enerji tahmini yapılır. Hedefe göre makro dağılımı hesaplanır. |
+| [Veri katmanı](supabase/schema.sql) | Supabase Auth, PostgreSQL ve satır düzeyinde erişim politikaları kullanılır. Gün sınırı cihazın yerel tarihine göre belirlenir. |
+
+Katalog değerleri [veri dosyasındaki](packages/core/src/data/nutrition-db.json) kaynaklardan gelir. Hazırlama biçimi, marka ve çiğ veya pişmiş ağırlık sonuçları etkileyebilir. AI ile üretilen değerler tahminidir. AI analizi seçildiğinde girilen açıklama sunucu üzerinden Gemini'ye gönderilir.
+
+## Yerel kurulum
+
+Node.js 22 ve npm ile depo kökünde çalıştır.
 
 ```bash
-npm install            # kök dizinde — tüm workspace'leri kurar
+npm ci
+npm run web
 ```
 
-### Ortam değişkenleri
+[localhost:3000](http://localhost:3000) üzerindeki örnek günlüğü aç. Hesap özellikleri ve tam üretim derlemesi için aşağıdaki Supabase ayarlarını tamamla.
 
-**apps/web/.env.local** (bkz. `apps/web/.env.example`)
-```env
-GEMINI_API_KEY=...                      # SUNUCU-ONLY (NEXT_PUBLIC değil)
-NEXT_PUBLIC_SUPABASE_URL=...
-NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-```
+1. Yeni bir Supabase projesinde [şemayı](supabase/schema.sql) SQL Editor ile uygula.
+2. [Web örneğini](apps/web/.env.example) `apps/web/.env.local` olarak kopyala. `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_ANON_KEY` değerlerini doldur. AI özellikleri için `GEMINI_API_KEY` yalnızca web sunucusunda tutulur.
+3. Mobil için [mobil örneğini](apps/mobile/.env.example) `apps/mobile/.env` olarak kopyala. Supabase bilgilerini ve `EXPO_PUBLIC_API_URL` değerini gir. Fiziksel cihazda web sunucusunun ağ üzerinden erişilebilir adresini kullan.
+4. Ortam değişkenlerini değiştirdikten sonra web sunucusunu yeniden başlat. Expo için ayrı terminalde `npm run mobile` çalıştır.
 
-**apps/mobile/.env** (bkz. `apps/mobile/.env.example`)
-```env
-EXPO_PUBLIC_SUPABASE_URL=...
-EXPO_PUBLIC_SUPABASE_ANON_KEY=...
-EXPO_PUBLIC_API_URL=http://localhost:3000   # AI route'larını barındıran web API'si
-```
+Vercel'de kök dizin `apps/web` olarak ayarlanır. Monorepo içindeki ortak paketlerin derlemeye dahil edilmesi ve web ortam değişkenlerinin tanımlanması gerekir.
 
-> Fiziksel cihazda `EXPO_PUBLIC_API_URL` bilgisayarının LAN IP'sini göstermeli (ör. `http://192.168.1.20:3000`).
-
-### Veritabanı
-Supabase Dashboard → SQL Editor → `supabase/schema.sql` içeriğini çalıştır.
-
-## ▲ Vercel'e dağıtım (web)
-
-Bu bir monorepo olduğu için Vercel projesinde **Root Directory** ayarı önemli:
-
-1. Vercel → **Add New Project** → bu GitHub reposunu içe aktar.
-2. **Root Directory** = `apps/web` seç (Next.js ve Turborepo otomatik algılanır).
-3. **Environment Variables** ekle (Production + Preview):
-
-   | Değişken | Açıklama |
-   |---|---|
-   | `GEMINI_API_KEY` | Sunucu-only; istemciye gönderilmez |
-   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase proje URL'i |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase public anon key |
-
-4. **Deploy** — sonraki `main` push'ları otomatik dağıtılır.
-
-> Env değişkenleri build sırasında okunur (`lib/env.ts` eksikse hata fırlatır);
-> deploy öncesi üçünün de tanımlı olduğundan emin ol.
-
-## 🧑‍💻 Komutlar (kök dizin)
+## Doğrulama
 
 ```bash
-npm run dev          # tüm uygulamaları (turbo) geliştirme modunda
-npm run web          # yalnız web (http://localhost:3000)
-npm run mobile       # yalnız mobil (Expo)
-npm run build        # tüm uygulamaları derle
-npm run typecheck    # tüm paket ve uygulamaların tip kontrolü
-npm run lint         # lint
-npm run format       # Prettier
-
-npm test             # tüm testler (tek sefer)
-npm run test:watch   # testleri izleme modunda çalıştır
-npm run test:coverage# kapsam raporu → coverage/index.html
-npm run verify       # typecheck + test — değişiklikten sonra bunu çalıştır
+npm run verify         # Tüm çalışma alanlarında tip kontrolü ve Vitest
+npm run build          # Next.js üretim derlemesi
+npm run test:coverage  # Kapsam raporu
 ```
 
-## 🧪 Testler
+[GitHub Actions](.github/workflows/ci.yml) her ana dal güncellemesinde ve pull request'te tip kontrolü, web lint, testler ve web derlemesini çalıştırır. [Arayüz testleri](apps/web/tests/ui) porsiyon önizlemesini, AI çağrısı olmadan kaydı ve başarısız silme sonrası toplamların geri gelmesini kapsar. [Mimari testler](tests/guards) istemci ve sunucu sınırlarını, tarih işlemlerini ve SQL ile TypeScript uyumunu denetler.
 
-Proje, ileride yapılacak değişikliklerin (özellikle AI destekli düzenlemelerin)
-mevcut davranışı sessizce bozmasını engelleyecek şekilde test edilmiştir:
-hesaplama motoru, AI parse/prompt katmanı, Supabase servisleri, API route'ları,
-React bileşenleri ve mobil bildirim servisi. Ayrıca `tests/guards/` altında
-**mimari ve güvenlik sözleşmeleri** statik olarak doğrulanır.
+Geliştirme ve test çalışmalarında yapay zekâ araçlarından yararlanıldı. Uygulama içinde Gemini, oturum gerektiren analiz ve örnek plan uçlarında kullanılır.
 
-Her push ve pull request'te GitHub Actions (`.github/workflows/ci.yml`) tip
-kontrolü, testler ve web derlemesini otomatik çalıştırır — testler ancak
-otomatik koştuğunda gerçek bir koruma olur.
-
-Ayrıntılar, kapsam ve katkı kuralları için: **[TESTING.md](TESTING.md)**
-
-## 🧮 Bilimsel formüller
-- **BMR:** Mifflin-St Jeor · **TDEE:** BMR × aktivite çarpanı (1.2–1.9)
-- **Makro dağılımı:** hedefe göre (kilo verme / alma / kas / koruma)
-- **Güvenlik sınırları:** cinsiyete göre minimum kalori, haftada en fazla 1 kg
-  değişim, vücut ağırlığı başına minimum protein. Kullanıcının istediği süre bu
-  sınırların altındaysa plan süreyi gerçekçi değere uzatır ve `paceLimited` ile
-  arayüzü uyarır.
-- Kaynak: `packages/core/src/nutrition/calculator.ts`
-
-## 🛠️ Teknolojiler
-Next.js 14 · React · Expo / React Native · TypeScript · Tailwind CSS · Supabase (PostgreSQL + Auth) · Google Gemini · Zustand · Turborepo + npm workspaces · Vitest + Testing Library
-
-## 📝 Lisans
-MIT — Mert Sağlam
+MIT · Mert Sağlam

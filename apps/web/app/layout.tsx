@@ -1,12 +1,13 @@
+import '@fontsource-variable/manrope'
 import type { Metadata } from 'next'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ToastProvider } from '@/components/ui/Toast'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Beslenme Takip — AI destekli beslenme asistanı',
+  title: 'Beslenme Takip — Günlük ve haftalık beslenme takibi',
   description:
-    'Bilimsel formüllerle kişisel kalori ve makro hedefleri, AI ile doğal dilde öğün analizi.',
+    'Örnek günlüğü dene, porsiyonları değiştir ve haftalık beslenme eğilimlerini keşfet.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

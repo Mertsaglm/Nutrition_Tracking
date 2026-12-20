@@ -14,7 +14,8 @@ import { allProjectSources, codeOf, readRepoFile } from '../helpers/source-scan'
 const sources = allProjectSources()
 
 /** Node'un kendi sağladığı, .env'de tanımlanmayan değişkenler. */
-const BUILT_IN_VARS = new Set(['NODE_ENV'])
+// Next.js derleyici bayrağı next.config.js tarafından ayarlanır, kullanıcı girdisi değildir.
+const BUILT_IN_VARS = new Set(['NODE_ENV', 'NEXT_IGNORE_INCORRECT_LOCKFILE'])
 
 /** Bir kaynak kümesinde okunan tüm ortam değişkeni adları. */
 function envVarsUsedIn(prefix: string): Set<string> {

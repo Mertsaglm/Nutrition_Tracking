@@ -48,8 +48,8 @@ export {
 } from './nutrition/calculator'
 
 // Besin veritabanı
-export { selectRelevantFoods, allFoods } from './nutrition/food-db'
-export type { FoodMacros, FoodSelection } from './nutrition/food-db'
+export { selectRelevantFoods, allFoods, searchCatalogFoods, catalogFoodItem, sumFoodNutrition } from './nutrition/food-db'
+export type { FoodMacros, FoodSelection, CatalogFood } from './nutrition/food-db'
 
 // AI (prompt + parse: sunucu; client: uygulamalar)
 export { buildMealAnalysisPrompt, buildSampleMealPlanPrompt } from './ai/prompts'

@@ -6,21 +6,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { THEME } from '@nutrition/tokens'
-import { allFoods } from '@nutrition/core'
-
-/**
- * Bu ekranın yerel görünüm modeli. (Alan tipi olan `FoodItem` ile
- * karıştırılmasın diye bilinçli olarak farklı adlandırıldı.)
- */
-type FoodRow = {
-  key: string
-  category: string
-  categoryLabel: string
-  calories: number
-  protein: number
-  carbs: number
-  fat: number
-}
+import { catalogFoodItem, searchCatalogFoods, type CatalogFood } from '@nutrition/core'
 
 /**
  * Kategori anahtarı → kullanıcıya gösterilen etiket.
@@ -59,30 +45,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   diger_besinler: '🍽️ Diğer',
 }
 
-function buildFoodList(): FoodRow[] {
-  const foods = allFoods()
-  const list: FoodRow[] = []
-
-  for (const [catKey, catVal] of Object.entries(foods)) {
-    if (typeof catVal !== 'object' || !catVal) continue
-    const label = CATEGORY_LABELS[catKey] || catKey
-    for (const [foodKey, foodVal] of Object.entries(catVal as Record<string, any>)) {
-      if (typeof foodVal !== 'object' || !foodVal) continue
-      list.push({
-        key: foodKey,
-        category: catKey,
-        categoryLabel: label,
-        calories: foodVal.calories ?? 0,
-        protein: foodVal.protein ?? 0,
-        carbs: foodVal.carbs ?? 0,
-        fat: foodVal.fat ?? 0,
-      })
-    }
-  }
-  return list.sort((a, b) => a.key.localeCompare(b.key, 'tr'))
-}
-
-const ALL_FOODS = buildFoodList()
+const ALL_FOODS = searchCatalogFoods('')
 
 const CATEGORIES = ['Tümü', ...Object.keys(CATEGORY_LABELS).filter(k =>
   ALL_FOODS.some(f => f.category === k)
@@ -91,19 +54,12 @@ const CATEGORIES = ['Tümü', ...Object.keys(CATEGORY_LABELS).filter(k =>
 export default function FoodSearchScreen() {
   const [query, setQuery] = useState('')
   const [selectedCat, setSelectedCat] = useState('Tümü')
-  const [selected, setSelected] = useState<FoodRow | null>(null)
-
-  const filtered = useMemo(() => {
-    const q = query.toLowerCase().replace(/\s+/g, ' ').trim()
-    return ALL_FOODS.filter(f => {
-      const matchCat = selectedCat === 'Tümü' || f.category === selectedCat
-      const matchQ = q === '' || f.key.toLowerCase().replace(/_/g, ' ').includes(q)
-      return matchCat && matchQ
-    }).slice(0, 100)
-  }, [query, selectedCat])
-
-  const formatName = (key: string) =>
-    key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+  const [selected, setSelected] = useState<CatalogFood | null>(null)
+  const [grams, setGrams] = useState(100)
+  const nutrition = selected ? catalogFoodItem(selected, grams).nutrition : null
+  const filtered = useMemo(() =>
+    searchCatalogFoods(query).filter(food => selectedCat === 'Tümü' || food.category === selectedCat)
+  , [query, selectedCat])
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -154,24 +110,24 @@ export default function FoodSearchScreen() {
 
       {/* Sonuç sayısı */}
       <Text style={styles.resultCount}>
-        {filtered.length === 100 ? '100+ sonuç' : `${filtered.length} sonuç`}
+        {`${filtered.length} sonuç`}
         {query ? ` — "${query}"` : ''}
       </Text>
 
       {/* Liste */}
       <FlatList
         data={filtered}
-        keyExtractor={f => f.category + f.key}
+        keyExtractor={f => f.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         renderItem={({ item: food }) => (
-          <TouchableOpacity style={styles.foodRow} onPress={() => setSelected(food)} activeOpacity={0.7}>
+          <TouchableOpacity style={styles.foodRow} onPress={() => { setGrams(100); setSelected(food) }} activeOpacity={0.7}>
             <View style={styles.foodLeft}>
-              <Text style={styles.foodName}>{formatName(food.key)}</Text>
-              <Text style={styles.foodCat}>{food.categoryLabel}</Text>
+              <Text style={styles.foodName}>{food.name}</Text>
+              <Text style={styles.foodCat}>{CATEGORY_LABELS[food.category] || food.category}</Text>
             </View>
             <View style={styles.foodRight}>
-              <Text style={styles.foodCal}>{food.calories} kcal</Text>
+              <Text style={styles.foodCal}>{food.per100g.calories} kcal</Text>
               <Text style={styles.foodPer}>/ 100g</Text>
             </View>
           </TouchableOpacity>
@@ -186,33 +142,40 @@ export default function FoodSearchScreen() {
       />
 
       {/* Detay Modal */}
-      <Modal visible={!!selected} transparent animationType="slide">
+      <Modal visible={!!selected} onRequestClose={() => setSelected(null)} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
-            {selected && (
+            {selected && nutrition && (
               <>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>{formatName(selected.key)}</Text>
+                  <Text style={styles.modalTitle}>{selected.name}</Text>
                   <TouchableOpacity onPress={() => setSelected(null)}>
                     <Text style={styles.modalClose}>✕</Text>
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.modalCat}>{selected.categoryLabel}</Text>
-                <Text style={styles.modalPer}>Her 100g için besin değerleri:</Text>
+                <Text style={styles.modalCat}>{CATEGORY_LABELS[selected.category] || selected.category}</Text>
+                <Text style={styles.modalPer}>Porsiyona göre besin değerleri</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 4, marginBottom: 12 }}>
+                  {[50, 100, 150, 200].map(g => (
+                    <TouchableOpacity key={g} accessibilityRole="button" accessibilityState={{selected:grams===g}} style={[styles.catChip,grams===g && styles.catChipActive]} onPress={()=>setGrams(g)}>
+                      <Text style={[styles.catChipText,grams===g && styles.catChipTextActive]}>{g} g</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
 
                 <View style={styles.modalGrid}>
-                  <ModalStat label="Kalori" value={selected.calories} unit="kcal" color={THEME.colors.accent} />
-                  <ModalStat label="Protein" value={selected.protein} unit="g" color={THEME.colors.protein} />
-                  <ModalStat label="Karb" value={selected.carbs} unit="g" color={THEME.colors.carbs} />
-                  <ModalStat label="Yağ" value={selected.fat} unit="g" color={THEME.colors.fat} />
+                  <ModalStat label="Kalori" value={nutrition.calories} unit="kcal" color={THEME.colors.accent} />
+                  <ModalStat label="Protein" value={nutrition.protein} unit="g" color={THEME.colors.protein} />
+                  <ModalStat label="Karb" value={nutrition.carbs} unit="g" color={THEME.colors.carbs} />
+                  <ModalStat label="Yağ" value={nutrition.fat} unit="g" color={THEME.colors.fat} />
                 </View>
 
                 {/* Makro Dağılım Çubuğu */}
-                {(selected.protein + selected.carbs + selected.fat) > 0 && (
+                {(nutrition.protein + nutrition.carbs + nutrition.fat) > 0 && (
                   <View style={styles.macroBar}>
-                    <View style={[styles.macroSeg, { flex: selected.protein, backgroundColor: THEME.colors.protein }]} />
-                    <View style={[styles.macroSeg, { flex: selected.carbs, backgroundColor: THEME.colors.carbs }]} />
-                    <View style={[styles.macroSeg, { flex: selected.fat, backgroundColor: THEME.colors.fat }]} />
+                    <View style={[styles.macroSeg, { flex: nutrition.protein, backgroundColor: THEME.colors.protein }]} />
+                    <View style={[styles.macroSeg, { flex: nutrition.carbs, backgroundColor: THEME.colors.carbs }]} />
+                    <View style={[styles.macroSeg, { flex: nutrition.fat, backgroundColor: THEME.colors.fat }]} />
                   </View>
                 )}
                 <View style={styles.macroLegend}>
@@ -236,7 +199,7 @@ export default function FoodSearchScreen() {
 function ModalStat({ label, value, unit, color }: { label: string; value: number; unit: string; color: string }) {
   return (
     <View style={[mStyles.stat, { borderColor: color + '40' }]}>
-      <Text style={[mStyles.val, { color }]}>{value}</Text>
+      <Text style={[mStyles.val, { color }]}>{value.toLocaleString('tr-TR',{maximumFractionDigits:1})}</Text>
       <Text style={mStyles.unit}>{unit}</Text>
       <Text style={mStyles.label}>{label}</Text>
     </View>

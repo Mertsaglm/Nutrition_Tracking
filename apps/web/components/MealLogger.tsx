@@ -13,12 +13,14 @@ import { useNutritionStore } from '@/lib/store'
 import { aiClient } from '@/lib/ai'
 import { databaseService, authService } from '@/lib/services'
 import { useToast } from '@/components/ui/Toast'
+import MealComposer from './MealComposer'
 
 export default function MealLogger({ userMealCount = 3 }: { userMealCount?: number }) {
   const { dailyProgress, addMealEntry } = useNutritionStore()
   const { toast } = useToast()
 
   const [isOpen, setIsOpen] = useState(false)
+  const [composerOpen, setComposerOpen] = useState(false)
   const [selectedMeal, setSelectedMeal] = useState('')
   const [description, setDescription] = useState('')
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -93,9 +95,27 @@ export default function MealLogger({ userMealCount = 3 }: { userMealCount?: numb
 
   if (!isOpen) {
     return (
-      <button onClick={() => setIsOpen(true)} className="btn-primary w-full py-4">
-        <Plus className="h-5 w-5" /> Yeni Öğün Ekle
-      </button>
+      <div className="space-y-2">
+        <button onClick={() => setComposerOpen(true)} className="btn-primary w-full py-4">
+          <Plus className="h-5 w-5" /> Yeni Öğün Ekle
+        </button>
+        <button onClick={() => setIsOpen(true)} className="btn-secondary w-full py-3">
+          <Sparkles className="h-4 w-4" /> AI ile Öğün Ekle
+        </button>
+        {composerOpen && (
+          <MealComposer
+            userMealCount={userMealCount}
+            onClose={() => setComposerOpen(false)}
+            onSave={async (entry) => {
+              const user = await authService.getCurrentUser()
+              if (!user) throw new Error('Öğünü kaydetmek için giriş yapmalısın')
+              const saved = await databaseService.saveMealLog(user.id, entry)
+              addMealEntry(mealLogToEntry(saved))
+              toast('success', `${entry.mealType} öğünü kaydedildi`)
+            }}
+          />
+        )}
+      </div>
     )
   }
 

@@ -84,7 +84,7 @@ async function fillForm(
   user: ReturnType<typeof userEvent.setup>,
   { meal = 'Kahvaltı', description = '2 haşlanmış yumurta' } = {}
 ) {
-  await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+  await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
   await user.click(screen.getByRole('button', { name: new RegExp(meal) }))
   await user.type(screen.getByRole('textbox'), description)
 }
@@ -99,17 +99,39 @@ describe('MealLogger', () => {
   })
 
   describe('kapalı durum', () => {
-    it('yalnızca ekleme butonunu gösterir', () => {
+    it('katalog ve AI seçeneklerini gösterir', () => {
       renderLogger()
       expect(screen.getByRole('button', { name: /Yeni Öğün Ekle/ })).toBeInTheDocument()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     })
 
+    it('katalogdan gramla eklerken AI çağırmaz ve gerçek kayıt kimliğini kullanır', async () => {
+      const user = userEvent.setup()
+      useNutritionStore.getState().initializeDay('2026-03-15')
+      renderLogger()
+      await user.click(screen.getByRole('button', { name: 'Yeni Öğün Ekle' }))
+      await user.type(screen.getByLabelText('Besin ara'), 'muz')
+      await user.click(screen.getByRole('button', { name: 'Muz ekle' }))
+      const grams = screen.getByLabelText('Muz gram miktarı')
+      await user.clear(grams)
+      expect(screen.getByText('Öğünü kaydet')).toBeDisabled()
+      await user.type(grams, '125,5')
+      await user.click(screen.getByText('Öğünü kaydet'))
+      expect(saveMealLogMock).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({
+          foods: [expect.objectContaining({ name: 'Muz', amount: 125.5 })],
+        })
+      )
+      expect(analyzeMealMock).not.toHaveBeenCalled()
+      expect(useNutritionStore.getState().dailyProgress?.meals[0].id).toBe(SAVED_ROW.id)
+    }, 10000)
+
     it('butona basınca form açılır', async () => {
       const user = userEvent.setup()
       renderLogger()
 
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByText('Yeni Öğün')).toBeInTheDocument()
       expect(screen.getByRole('textbox')).toBeInTheDocument()
@@ -120,7 +142,7 @@ describe('MealLogger', () => {
     it('varsayılan olarak 3 öğün gösterir (kahvaltı/öğle/akşam)', async () => {
       const user = userEvent.setup()
       renderLogger()
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByRole('button', { name: /Kahvaltı/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Öğle/ })).toBeInTheDocument()
@@ -131,7 +153,7 @@ describe('MealLogger', () => {
     it('5 öğünlük kullanıcıya ara öğünleri de gösterir', async () => {
       const user = userEvent.setup()
       renderLogger({ userMealCount: 5 })
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByRole('button', { name: /Kuşluk/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /İkindi/ })).toBeInTheDocument()
@@ -140,7 +162,7 @@ describe('MealLogger', () => {
     it('6 öğünlük kullanıcıya gece öğününü de gösterir', async () => {
       const user = userEvent.setup()
       renderLogger({ userMealCount: 6 })
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByRole('button', { name: /Gece/ })).toBeInTheDocument()
     })
@@ -148,7 +170,7 @@ describe('MealLogger', () => {
     it('geçersiz öğün sayısında 3 öğüne düşer', async () => {
       const user = userEvent.setup()
       renderLogger({ userMealCount: 99 })
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.queryByRole('button', { name: /Kuşluk/ })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Kahvaltı/ })).toBeInTheDocument()
@@ -157,7 +179,7 @@ describe('MealLogger', () => {
     it('öğün saatlerini ve hedef kaloriyi gösterir', async () => {
       const user = userEvent.setup()
       renderLogger()
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       // Günlük hedef yokken 2000 kcal varsayılır; kahvaltı payı %30 → 600 kcal.
       expect(screen.getByRole('button', { name: /Kahvaltı/ })).toHaveTextContent('600 kcal · 08:00')
@@ -171,7 +193,7 @@ describe('MealLogger', () => {
 
       const user = userEvent.setup()
       renderLogger()
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByRole('button', { name: /Kahvaltı/ })).toHaveTextContent('900 kcal')
     })
@@ -181,7 +203,7 @@ describe('MealLogger', () => {
     it('öğün türü seçilmeden analiz butonu pasiftir', async () => {
       const user = userEvent.setup()
       renderLogger()
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
       await user.type(screen.getByRole('textbox'), '2 yumurta')
 
       expect(screen.getByRole('button', { name: /AI ile Analiz Et/ })).toBeDisabled()
@@ -190,7 +212,7 @@ describe('MealLogger', () => {
     it('açıklama boşken analiz butonu pasiftir', async () => {
       const user = userEvent.setup()
       renderLogger()
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
       await user.click(screen.getByRole('button', { name: /Kahvaltı/ }))
 
       expect(screen.getByRole('button', { name: /AI ile Analiz Et/ })).toBeDisabled()
@@ -383,7 +405,7 @@ describe('MealLogger', () => {
         .getAllByRole('button')
         .find((button) => button.className.includes('text-neutral-400'))!
       await user.click(closeButton)
-      await user.click(screen.getByRole('button', { name: /Yeni Öğün Ekle/ }))
+      await user.click(screen.getByRole('button', { name: /AI ile Öğün Ekle/ }))
 
       expect(screen.getByRole('textbox')).toHaveValue('')
     })
